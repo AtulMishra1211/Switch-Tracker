@@ -20,6 +20,8 @@ const shift=(day,n)=>{let d=new Date(day+'T12:00');d.setDate(d.getDate()+n);retu
 const fmt=(day,options={weekday:'long',day:'numeric',month:'long'})=>new Date(day+'T12:00').toLocaleDateString('en-GB',options)
 const time=t=>new Date('2000-01-01T'+t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})
 const events=['Assessment','Test','Interview','Contest','Deadline','Other event']
+const upcomingTypes=['Assessment','Interview']
+const inUpcoming=i=>upcomingTypes.includes(i.kind)
 const colors=['#345bd5','#8351c8','#b36715','#168766','#c54265']
 const fresh=name=>({goal:10,topics:name==='Atul'?['DSA','System Design','JavaScript','General']:['General'],items:name==='Atul'?[
 ['Top view of a binary tree','DSA',0],['Watch HLD lecture 4','System Design',0],['Bottom view of a binary tree','DSA',0],['Revise closures and promises','JavaScript',1],['Vertical order traversal','DSA',1],['Review payment webhook idempotency','System Design',2]
@@ -152,7 +154,7 @@ function saveCalendar(ics,filename){
 
 
 function agenda(){
- const future=pending().filter(i=>!missed(i)),late=pending().length-future.length
+ const future=pending().filter(i=>!missed(i)),late=pending().filter(i=>inUpcoming(i)&&missed(i)).length
  return '<aside class="card agenda"><div class="line"><h2>Next up</h2>'+btn('event',icon('plus'),'soft','Add event')+'</div>'+
  (late?btn('late',icon('clock')+late+' overdue '+(late===1?'event':'events')+icon('right'),'warning'):'')+
  (future.slice(0,3).map(i=>btn('edit:'+i.id,'<span class="date">'+fmt(i.date,{month:'short'})+'<b>'+Number(i.date.slice(-2))+'</b></span><span class="caption">'+esc(i.title)+'<small>'+esc(i.kind)+' · '+time(i.time)+'</small></span>'+icon('right'),'appointment')).join('')||
@@ -216,12 +218,12 @@ function home(){
  const due=dayItems(day).sort((a,b)=>(a.time||'zz').localeCompare(b.time||'zz'))
  const done=due.filter(i=>i.done).length
  const visible=due.filter(i=>filter==='All'||(filter==='Completed')===!!i.done)
- const count=earlier().length,next=pending().filter(i=>!missed(i))
+ const count=earlier().length
  const card=(name,ic,sub)=>btn('page:'+name,'<span class="tile">'+icon(ic)+'</span><span class="caption">'+name+'<small>'+sub+'</small></span>'+icon('arrow'),'shortcut '+name.toLowerCase())
  const heading=day===today()?'Today’s plan':day===shift(today(),1)?'Tomorrow':day===shift(today(),-1)?'Yesterday':'Daily plan'
  return hero(n)+
  '<div class="dashboard"><div class="shortcuts">'+card('Roadmap','map',tasks().length?tasks().filter(i=>i.done).length+' of '+tasks().length+' tasks done':'Plan your prep')+
- card('Upcoming','calendar',next.length?next.length+' events + contests':'Tests & contests')+'</div>'+
+ card('Upcoming','calendar','Assessments & interviews')+'</div>'+
  '<section class="card daily"><div class="line"><div class="group"><h2>'+heading+'</h2><span class="count">'+done+'/'+due.length+'</span></div>'+
  btn('add',icon('plus')+'Add task','primary')+'</div>'+
  '<div class="line dateLine">'+btn('date',icon('calendar')+dayLabel(day),'picker','Choose date · '+dayLabel(day))+
@@ -238,12 +240,12 @@ function roadmap(){
  }).join('')+'</div>'
 }
 function upcoming(){
- const history=Object.keys(plan.contestLog||{}).map(byContestId).filter(i=>i?.done)
- const list=appointments().concat(history).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).filter(i=>filter==='Completed'?i.done:filter==='Overdue'?missed(i):!i.done&&!missed(i)&&(filter==='Upcoming'||filter===i.kind))
- const late=pending().filter(missed).length
- return (['Upcoming','Contest'].includes(filter)?contestsPanel():'')+'<section class="card page"><div class="line">'+tabs(['Upcoming','Overdue','Completed'])+(late&&filter!=='Overdue'?btn('late',late+' overdue','late'):'')+'</div>'+
- '<div class="types">'+events.map(t=>btn('filter:'+(filter===t?'Upcoming':t),t,filter===t?'active':'')).join('')+'</div>'+
- (list.map(i=>i.start&&i.code&&byContestId(i.id)?weeklyRow(byContestId(i.id),true):row(i)).join('')||(['Upcoming','Contest'].includes(filter)?'':empty('No '+(filter==='Upcoming'?'upcoming':filter==='Completed'?'completed':filter==='Overdue'?'overdue':'matching')+' events.')))+btn('event',icon('plus')+'Add event','wide')+'<p class="note">Tap the bell to save a reminder in your phone’s calendar.</p></section>'
+ const relevant=appointments().filter(inUpcoming)
+ const list=relevant.filter(i=>filter==='Completed'?i.done:filter==='Overdue'?missed(i):!i.done&&!missed(i)&&(filter==='Upcoming'||filter===i.kind))
+ const late=relevant.filter(missed).length
+ return '<section class="card page"><div class="line">'+tabs(['Upcoming','Overdue','Completed'])+(late&&filter!=='Overdue'?btn('late',late+' overdue','late'):'')+'</div>'+
+ '<div class="types">'+upcomingTypes.map(t=>btn('filter:'+(filter===t?'Upcoming':t),t,filter===t?'active':'')).join('')+'</div>'+
+ (list.map(row).join('')||empty('No '+(upcomingTypes.includes(filter)?filter.toLowerCase()+'s':filter.toLowerCase()+' assessments or interviews')+'.'))+btn('event',icon('plus')+'Add event','wide')+'<p class="note">Tap the bell to save a reminder in your phone’s calendar.</p></section>'
 }
 function render(){
  $('nav').innerHTML=['Today','Roadmap','Upcoming'].map((p,j)=>btn('page:'+p,icon(['home','map','calendar'][j])+p,page===p?'active':'')).join('')
@@ -262,7 +264,7 @@ function edit(old,event=false,k=0){
  const i=old||{title:'',date:page==='Roadmap'?'':day,time:'',notes:'',kind:event?(events.includes(filter)?filter:events[0]):'Task',topic:plan.topics[k]}
  form((old?'Edit ':'Add ')+(event?'event':'task'),
  '<label>Title<input name="title" maxlength="140" required pattern=".*[^ ].*" autofocus placeholder="'+(event?'e.g. Coding assessment':'What will you work on?')+'" value="'+esc(i.title)+'"></label>'+
- (event?'<label>Event type<select name="kind">'+options(events,i.kind)+'</select></label>':'<label>Roadmap topic<select name="topic">'+options(plan.topics,i.topic)+'</select></label>')+
+ (event?'<label>Event type<select name="kind">'+options(page==='Upcoming'&&inUpcoming(i)?upcomingTypes:events,i.kind)+'</select></label>':'<label>Roadmap topic<select name="topic">'+options(plan.topics,i.topic)+'</select></label>')+
  '<div class="group"><label>Date<input type="date" min="1900-01-01" max="9999-12-31" name="date" '+(event?'required':'')+' value="'+i.date+'"></label><label>Time<input type="time" name="time" '+(event?'required':'')+' value="'+i.time+'"></label></div>'+
  (!event?'<small>Leave the date blank to keep it only on the roadmap.</small>':'<label>Remind me<select name="lead">'+[0,10,30,60,1440,2880].map((m,j)=>'<option value="'+m+'" '+(Number(i.lead??60)===m?'selected':'')+'>'+['At start','10 minutes before','30 minutes before','1 hour before','1 day before','2 days before'][j]+'</option>').join('')+'</select></label>')+
  '<label>Notes or link<textarea name="notes" maxlength="2500" rows="3">'+esc(i.notes)+'</textarea></label>',fields=>{
