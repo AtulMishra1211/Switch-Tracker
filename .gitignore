@@ -22,3 +22,6 @@ Thumbs.db
 # Generated preview and archive
 /Achievers.html
 /Achievers.zip
+
+# Generated design comparison
+/dist-gallery/

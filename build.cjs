@@ -1,6 +1,6 @@
 const fs=require('node:fs')
 const read=name=>fs.readFileSync('public/'+name,'utf8')
 const inline=(name,mime)=>'data:image/'+mime+';base64,'+fs.readFileSync('public/'+name).toString('base64')
-const html=read('index.html').replace('<link rel="manifest" href="app.webmanifest">','').replaceAll('192.png',inline('192.png','png')).replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css').replaceAll('peaks.svg',inline('peaks.svg','svg+xml'))+'</style>').replace('<script src="app.js"></script>',()=>'<script>'+read('app.js').split("if('serviceWorker' in navigator)")[0]+'</script>')
+const html=read('index.html').replace('<link rel="manifest" href="app.webmanifest">','').replaceAll('192.png',inline('192.png','png')).replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css')+'</style>').replace('<script src="app.js"></script>',()=>'<script>'+read('app.js').split("if('serviceWorker' in navigator)")[0]+'</script>')
 new Function(html.split('<script>')[1].split('</script>')[0])
 fs.writeFileSync('Achievers.html',html)

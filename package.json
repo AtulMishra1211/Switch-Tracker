@@ -5,7 +5,9 @@
   "type": "commonjs",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "node --env-file-if-exists=.env.local cloud-build.cjs",
+    "dev": "npm run build && python -m http.server 4173 --bind 127.0.0.1 --directory dist",
+    "test": "node test.cjs && node cloud-test.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

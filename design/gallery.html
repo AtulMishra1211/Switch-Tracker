@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Achievers · Design gallery</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9ecf1;color:#1e273b;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+header,.name,.group,nav,footer{display:flex;align-items:center;gap:8px}
+header{justify-content:space-between;padding:14px 3%;background:#fff;border-bottom:1px solid #dce0e8;flex-wrap:wrap;position:sticky;top:0;z-index:2}
+header strong{font-size:19px;letter-spacing:-.65px}
+header span{color:#65718a;font-size:13px}
+nav{background:#f0f2f6;border-radius:12px;padding:4px;gap:3px}
+button{cursor:pointer;font:inherit;font-size:13px;font-weight:600;border:0;padding:9px 14px;background:none;color:#55617a;border-radius:9px}
+button:hover{background:#e2e7ef}
+button.on{background:#202b41;color:white}
+#reset{border:1px solid #e3e6ef}
+main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.2vw,36px);width:min(95%,1290px);margin:26px auto}
+article{min-width:0}
+.name{justify-content:space-between;margin:0 2px 14px}
+.name button{background:#fff;color:#263452;font-size:12px;white-space:nowrap}
+h2{font-size:20px;margin:0;letter-spacing:-.65px;display:flex;align-items:center;gap:10px}
+h2:before{content:"";background:var(--accent);width:11px;height:11px;border-radius:50%}
+p{margin:3px 0 0;color:#58647a;font-size:13px}
+iframe{display:block;background:white;border:5px solid #fff;box-shadow:0 12px 28px #17223912,0 1px 4px #1722391a;width:100%;border-radius:28px;height:clamp(735px,calc(100dvh - 190px),910px)}
+main.single{display:block;width:min(96%,1470px);margin:17px auto}
+.single article:not([hidden]){margin:auto}
+.single .name{display:none}
+.single iframe{height:calc(100dvh - 123px);min-height:540px;border-radius:20px}
+main.phone{max-width:404px}
+footer{justify-content:center;gap:7px;color:#505c71;font-size:12px;padding:0 15px 20px;text-align:center}
+@media(max-width:1050px){
+main:not(.single){display:flex;overflow:auto;scroll-snap-type:x mandatory;width:100%;padding:5px 4% 30px;margin:13px auto}
+article{min-width:min(88vw,395px);scroll-snap-align:center}
+.single article{min-width:0}
+header{gap:10px}
+header span{display:none}
+}
+@media(max-width:720px){
+header{padding:9px 3%;gap:8px}header strong{font-size:17px}nav{order:3;width:100%}nav button{flex:1;padding:8px 2px;font-size:12px}
+.group button{padding:6px 9px;font-size:12px}
+#size{display:none}
+iframe{height:calc(100dvh - 195px);min-height:480px;border-width:3px;border-radius:21px}
+.single iframe{height:calc(100dvh - 120px);min-height:430px;border:0;border-radius:0}
+main.single{margin:0;width:100%}
+.name{margin-bottom:9px}p{font-size:12px}h2{font-size:18px}
+footer{padding-top:10px}
+}
+</style></head>
+<body><header><div class="group"><strong>Achievers</strong><span> / Design gallery</span></div>
+<nav aria-label="Preview"><button class="on" data-show="all">Compare</button><button data-show="summit">Summit</button><button data-show="pulse">Pulse</button><button data-show="journal">Agenda</button></nav>
+<div class="group"><button id="size" hidden>Phone view</button><button id="reset">Reset demo</button></div></header>
+<main></main><footer>Interactive sample data only. Changes stay in this preview and reset when you reload.</footer>
+<script>
+const designs=[['summit','Summit','A quiet space for daily practice.','#236353'],['pulse','Pulse','Weekly goals and progress at a glance.','#5353e9'],['journal','Agenda','Your next deadline and daily schedule.','#c14f32']]
+const source=SOURCE_HERE
+const main=document.querySelector('main'),size=document.getElementById('size')
+for(const [id,name,copy,color] of designs){
+ const node=document.createElement('article')
+ node.id=id;node.style.setProperty('--accent',color)
+ node.innerHTML='<div class="name"><div><h2>'+name+'</h2><p>'+copy+'</p></div><button data-show="'+id+'">Explore ↗</button></div><iframe title="'+name+' example" sandbox="allow-scripts allow-modals allow-downloads allow-popups"></iframe>'
+ node.querySelector('iframe').srcdoc=source.replace('DESIGN_NAME',id)
+ main.append(node)
+}
+function show(id){
+ main.className=id==='all'?'':'single'
+ for(const card of main.children)card.hidden=id!=='all'&&card.id!==id
+ for(const b of document.querySelectorAll('nav button')){b.classList.toggle('on',b.dataset.show===id);b.setAttribute('aria-pressed',b.dataset.show===id)}
+ size.hidden=id==='all';size.textContent='Phone view'
+ window.scrollTo(0,0)
+}
+document.addEventListener('click',e=>{
+ const id=e.target.dataset.show
+ if(id)show(id)
+ if(e.target===size)size.textContent=main.classList.toggle('phone')?'Full width':'Phone view'
+ if(e.target.id==='reset')for(const frame of document.querySelectorAll('iframe'))frame.srcdoc=frame.srcdoc
+})
+if(innerWidth<=720)show('summit')
+</script></body></html>
