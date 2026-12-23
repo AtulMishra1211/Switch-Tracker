@@ -1,0 +1,24 @@
+# Dependencies and build output
+node_modules/
+.next/
+out/
+dist/
+coverage/
+.vercel/
+*.tsbuildinfo
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+.supabase/
+supabase/.temp/
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
+
+# Generated preview and archive
+/Achievers.html
+/Achievers.zip
