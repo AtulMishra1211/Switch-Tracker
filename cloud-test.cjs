@@ -28,7 +28,7 @@ function phone(){
   document:{querySelector:q=>elements[q]??={close(){},showModal(){},after(){}},createElement:()=>({}),addEventListener(){}},
   window:{addEventListener(){},achieversConfig:{url:'https://test.invalid'},supabase:{createClient:()=>mock},scrollTo(){}},
   navigator:{},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
-  structuredClone,setTimeout(){},clearTimeout(){},setInterval(){}
+  structuredClone,crypto,URL,setTimeout(){},clearTimeout(){},setInterval(){}
  })
  for(const file of ['app','cloud'])vm.runInContext(fs.readFileSync('public/'+file+'.js','utf8'),ctx)
  return s=>vm.runInContext(s,ctx)
@@ -63,6 +63,10 @@ async function test(){
  assert.equal(a('user="Ritika";current().goal'),15)
  assert.equal(a('validPlan({...fresh("Atul"),items:[{id:"<test>"}]})'),false)
  assert.equal(b('equivalent({a:1,b:2},{b:2,a:1})'),true)
+ await a('plan.jobs=parseJobs("Demo|Frontend|Remote|||https://example.org/jobs/2|").result;push()')
+ await b(login)
+ assert.equal(b('jobs()[0].role'),'Frontend')
+ assert.equal(b('validPlan({...plan,jobs:[{...jobs()[0],url:"javascript:alert(1)"}]})'),false)
  console.log('Mock Supabase checks passed for membership, two-device edits, conflicts, recovered drafts and retry')
 }
 test().catch(err=>{console.error(err);process.exitCode=1})

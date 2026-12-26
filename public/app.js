@@ -1,5 +1,7 @@
 const $=q=>document.querySelector(q)
 const paths={
+bag:'M3 7H21V20H3ZM8 7V4H16V7M3 12Q12 16 21 12M12 13V16',
+menu:'M3 6H21M3 12H21M3 18H21',
 home:'M3 10L12 3 21 10V21H15V14H9V21H3Z',
 map:'M3 5L9 3 15 6 21 4V19L15 21 9 18 3 20ZM9 3V18M15 6V21',
 calendar:'M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M8 14H9M14 14H15M8 17H9',
@@ -247,14 +249,124 @@ function upcoming(){
  '<div class="types">'+upcomingTypes.map(t=>btn('filter:'+(filter===t?'Upcoming':t),t,filter===t?'active':'')).join('')+'</div>'+
  (list.map(row).join('')||empty('No '+(upcomingTypes.includes(filter)?filter.toLowerCase()+'s':filter.toLowerCase()+' assessments or interviews')+'.'))+btn('event',icon('plus')+'Add event','wide')+'<p class="note">Tap the bell to save a reminder in your phone’s calendar.</p></section>'
 }
+// Applications are stored inside the selected profile's versioned plan.
+const jobFields=['company','role','location','pay','contact','url','applied']
+const jobs=()=>plan.jobs||[]
+let jobQuery=''
+const normal=s=>s.trim().replace(/\s+/g,' ').toLowerCase()
+function jobLink(s){
+ if(!/^https:\/\//i.test(s))return ''
+ try{
+  const u=new URL(s)
+  if(u.username||u.password||/^(localhost|127\.0\.0\.1)$/i.test(u.hostname))return ''
+  return u.href
+ }catch{return ''}
+}
+const jobDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+'T00:00Z').toISOString().slice(0,10)===d
+function validJob(j){
+ return j&&typeof j.id==='string'&&/^[a-zA-Z0-9-]+$/.test(j.id)&&
+  [...jobFields,'notes'].every(k=>typeof j[k]==='string'&&j[k].length<=2000)&&
+  !!j.company.trim()&&!!j.role.trim()&&(!j.url||!!jobLink(j.url))&&(!j.applied||jobDate(j.applied))&&jobDate(j.saved)
+}
+function canonicalJobUrl(value){
+ const u=new URL(value)
+ for(const k of [...u.searchParams.keys()])if(/^(utm_|gh_src$|ref$|source$)/i.test(k))u.searchParams.delete(k)
+ u.searchParams.sort()
+ return u.href.replace(/\/$/,'')
+}
+function sameJob(a,b){
+ if(normal(a.company)!==normal(b.company)||normal(a.role)!==normal(b.role))return false
+ if(a.url&&b.url)return canonicalJobUrl(a.url)===canonicalJobUrl(b.url)
+ return normal(a.location)===normal(b.location)
+}
+function parseJobs(raw){
+ const result=jobs().map(j=>({...j}))
+ let added=0,updated=0,skipped=0
+ const lines=raw.trim().split(/\r?\n/)
+ if(!raw.trim()||lines.length>100)throw Error('Paste between 1 and 100 rows.')
+ lines.forEach((line,i)=>{
+  if(!line.trim())return
+  const values=line.split('|').map(v=>v.trim())
+  const fail=msg=>{throw Error('Row '+(i+1)+' — '+msg)}
+  if(values.length!==7)fail('Expected seven fields separated by |. Keep the final | for saved jobs.')
+  const j=Object.fromEntries(jobFields.map((k,index)=>[k,values[index]]))
+  Object.assign(j,{id:crypto.randomUUID(),notes:'',saved:today()})
+  if(!validJob(j)||j.applied>today())fail('Check company, role, HTTPS link and application date.')
+  const matches=result.filter(r=>sameJob(r,j))
+  if(matches.length>1)fail('Multiple matches. Add the exact job link.')
+  if(!matches.length){result.push(j);added++;return}
+  const current=matches[0]
+  let changed=false
+  for(const k of ['location','pay','contact','url','applied']){
+   if(!current[k]&&j[k]){current[k]=j[k];changed=true}
+  }
+  if(changed)updated++;else skipped++
+ })
+ return {result,added,updated,skipped}
+}
+function jobImport(){
+ form('Import jobs for '+user,'<p class="note">Paste the daily shortlist. Include only details you want both members to see.</p><label>One job per line<textarea name="rows" required rows="7" spellcheck="false" placeholder="Company|Role|Location|Pay|Hiring contact|HTTPS job URL|YYYY-MM-DD"></textarea></label><p class="note">Leave the last field empty for saved roles. A date marks the job as applied. Existing dates and notes are preserved.</p><p class="late" role="alert" id="jobError"></p>',({rows})=>{
+  let batch
+  try{batch=parseJobs(rows)}catch(e){$('#jobError').textContent=e.message;return}
+  if(!batch.added&&!batch.updated){dialog.close();toast('All jobs already tracked');return}
+  plan.jobs=batch.result;filter='All';jobQuery=''
+  if(save())toast(batch.added+' added · '+batch.updated+' updated · '+batch.skipped+' duplicates')
+ },false,'Import jobs')
+}
+function jobForm(job){
+ const field=(k,title,type='text',attrs='')=>'<label>'+title+'<input type="'+type+'" name="'+k+'" value="'+esc(job?.[k]||'')+'" maxlength="2000" '+attrs+'></label>'
+ form(job?'Edit application':'Add job for '+user,
+ field('company','Company','text','required autofocus')+field('role','Role','text','required')+
+ '<div class="group">'+field('location','Location')+field('pay','Pay')+'</div>'+
+ field('contact','Recruiter or hiring contact')+field('url','Job link','url','placeholder="https://"')+
+ field('applied','Applied on · leave blank if saved','date','max="'+today()+'"')+
+ '<label>Notes<textarea name="notes" rows="2" maxlength="2000">'+esc(job?.notes||'')+'</textarea></label><p class="late" id="jobError" role="alert"></p>',values=>{
+  const item={id:job?.id||crypto.randomUUID(),saved:job?.saved||today()}
+  for(const k of [...jobFields,'notes'])item[k]=(values[k]||'').trim()
+  if(!validJob(item)||item.applied>today()){$('#jobError').textContent='Check the required fields, HTTPS link and date.';return}
+  if(jobs().some(j=>j.id!==item.id&&sameJob(j,item))){$('#jobError').textContent='Already tracked. Use a distinct posting link for a different opening.';return}
+  plan.jobs=job?jobs().map(j=>j.id===job.id?item:j):[...jobs(),item]
+  filter=item.applied?'Applied':'Saved';jobQuery='';save()
+ },!!job)
+ if(job)$('[data-act="delete"]').onclick=()=>{
+  if(confirm('Remove this application from '+user+'’s tracker?')){plan.jobs=jobs().filter(j=>j.id!==job.id);save()}
+ }
+}
+function jobList(){
+ const shown=jobs().filter(j=>filter==='All'||(filter==='Applied')===!!j.applied)
+  .filter(j=>normal([j.company,j.role,j.contact,j.location].join(' ')).includes(normal(jobQuery)))
+  .reverse().sort((a,b)=>(b.applied||b.saved).localeCompare(a.applied||a.saved))
+ if(!shown.length)return '<div class="blank">'+icon('bag')+'<h3>'+(jobQuery?'No matching roles':filter==='Applied'?'No applications yet':'No saved jobs yet')+'</h3><p>'+(jobQuery?'Try a company, role or recruiter.':filter==='Applied'?'Check Applied after submitting a job.':'Add a role or paste the daily shortlist to get started.')+'</p></div>'
+ return shown.map(j=>{
+  const contact=jobLink(j.contact)?'<a href="'+esc(jobLink(j.contact))+'" target="_blank" rel="noopener noreferrer">Hiring contact ↗</a>':esc(j.contact)
+  return '<article class="jobRow"><div class="jobMark">'+esc(Array.from(j.company)[0].toUpperCase())+'</div><div class="jobCopy"><h3>'+esc(j.role)+'</h3><strong>'+esc(j.company)+'</strong><p>'+[j.location,j.pay].filter(Boolean).map(esc).join(' · ')+'</p>'+(contact?'<p>'+contact+'</p>':'')+(j.notes?'<details><summary>Notes</summary><p>'+esc(j.notes)+'</p></details>':'')+'</div>'+
+   '<div class="jobState"><button type="button" role="checkbox" aria-checked="'+!!j.applied+'" aria-label="Applied to '+esc(j.company+' '+j.role)+'" data-act="applied:'+j.id+'"><span>'+(j.applied?icon('check'):'')+'</span>Applied</button><small>'+(j.applied?'Applied ':'Saved ')+fmt(j.applied||j.saved,{day:'numeric',month:'short',year:'numeric'})+'</small></div>'+
+   '<div class="group">'+(j.url?'<a class="jobOpen" target="_blank" rel="noopener noreferrer" href="'+esc(jobLink(j.url))+'">Open ↗</a>':'')+btn('job:'+j.id,icon('edit'),'more','Edit '+j.company+' '+j.role)+'</div></article>'
+ }).join('')
+}
+function applications(){
+ const n=jobs().filter(j=>j.applied).length
+ return '<section class="jobPage"><div class="line jobHead"><div><div class="eyebrow">'+user+'’s job search</div><h1>Applications</h1></div><div class="group">'+btn('importJobs','Import jobs','soft')+btn('job',icon('plus')+'Add job','primary')+'</div></div>'+
+ '<div class="card"><div class="jobTools"><div class="tabs">'+['All','Saved','Applied'].map((t,i)=>btn('filter:'+t,t+' <span>'+[jobs().length,jobs().length-n,n][i]+'</span>',filter===t?'active':'')).join('')+'</div><input id="jobSearch" type="search" placeholder="Search roles or recruiters" aria-label="Search jobs" value="'+esc(jobQuery)+'"></div><div id="jobList">'+jobList()+'</div></div></section>'
+}
+const sections=['Today','Roadmap','Upcoming','Applications']
+function menu(){
+ return sections.map((p,j)=>btn('page:'+p,icon(['home','map','calendar','bag'][j])+p,page===p?'active':'')).join('')
+}
+
 function render(){
- $('nav').innerHTML=['Today','Roadmap','Upcoming'].map((p,j)=>btn('page:'+p,icon(['home','map','calendar'][j])+p,page===p?'active':'')).join('')
+ $('nav').innerHTML=menu()
  $('#profile').innerHTML=btn('alerts',icon('bell'),pending().length?'dot':'','Reminders')+'<div class="switch">'+['Atul','Ritika'].map(u=>btn('user:'+u,u,user===u?'selected':'')).join('')+'</div>'
+ if(page==='Applications'){
+  $('main').innerHTML=applications()
+  $('#jobSearch').oninput=e=>{jobQuery=e.target.value;$('#jobList').innerHTML=jobList()}
+  return
+ }
  const event=page==='Upcoming'
  $('main').innerHTML=page==='Today'?home():'<div class="line pageTitle"><div><div class="eyebrow">'+user+'’s planner</div><h1>'+page+'</h1></div>'+btn(event?'event':'add',icon('plus')+(event?'Add event':'Add task'),'primary')+'</div>'+(event?upcoming():roadmap())
 }
 
-function navigate(p){page=p;day=today();filter=p==='Upcoming'?'Upcoming':'All';dialog.close();render();window.scrollTo(0,0)}
+function navigate(p){jobQuery="";page=p;day=today();filter=p==='Upcoming'?'Upcoming':'All';dialog.close();render();window.scrollTo(0,0)}
 const options=(arr,v)=>arr.map(x=>'<option '+(v===x?'selected':'')+'>'+esc(x)+'</option>').join('')
 function form(title,html,submit,remove=false,label='Save'){
  modal(title,'<form>'+html+'<div class="actions">'+(remove?btn('delete','Delete','danger'):'')+btn('close','Cancel')+'<button class="primary">'+label+'</button></div></form>')
@@ -308,6 +420,16 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b)return
  const [a,v]=b.dataset.act.split(':'),i=plan.items.find(x=>x.id===v)
  switch(a){
+ case 'menu':modal('Achievers','<div class="drawer">'+menu()+'</div>');break
+ case 'importJobs':jobImport();break
+ case 'job':jobForm(jobs().find(j=>j.id===v));break
+ case 'applied':{
+  const job=jobs().find(j=>j.id===v)
+  if(!job)break
+  job.applied=job.applied?'':today()
+  if(save())toast(job.applied?'Marked as applied':'Moved to saved')
+  break
+ }
  case 'user':user=v;localStorage.setItem('active',v);plan=window.syncPlan?.active?window.syncPlan.current():read();navigate(page);break
  case 'page':navigate(v);break
  case 'filter':filter=v;render();break

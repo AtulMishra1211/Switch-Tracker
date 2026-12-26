@@ -20,6 +20,18 @@ Publish the contents of public/ on a static HTTPS host such as Netlify. No build
 
 ## Daily use
 
+### Applications
+
+Open Applications in the sidebar or the mobile menu. Select Atul or Ritika, then choose Add job or Import jobs. Paste the block from the daily job report, one role per line, with no header.
+
+```text
+Company|Role|Location|Pay|Hiring contact|HTTPS job URL|YYYY-MM-DD
+```
+
+Company and role are required. Leave the last field empty for saved jobs, keeping the trailing pipe. A date indicates a confirmed application. Reimporting matching rows fills missing fields without replacing your notes or an existing application date. Use distinct posting URLs for different openings with the same role at one company. Tick Applied to use today's date or edit to enter an earlier date.
+
+The daily report and private Gmail confirmation tracker are separate from the app. Import updates manually. Both signed-in members can see both profiles. Keep private inbox links, access tokens and personal correspondence out of imports. Jobs use the existing Supabase plan JSON and need no schema changes.
+
 LeetCode Weekly (Sunday 08:00 IST, 90 minutes) and CodeChef Starters (Wednesday 20:00 IST, 120 minutes) appear automatically on both profiles. Times display in the device time zone. These are recurring schedule estimates. Follow the platform links for registration, changes or cancellations. Tap a contest bell once per series to add a repeating event to your calendar. The ICS file requests a 30-minute alert. Check the calendar's own notification settings. On the contest day, use the checkbox to track attendance for the selected profile.
 Choose Atul or Ritika. Roadmap holds tasks by topic. Schedule a task by editing its date. The daily list combines scheduled tasks and events. The weekly goal counts completed tasks from Monday through Sunday. Atul has editable sample tasks, Ritika starts empty.
 

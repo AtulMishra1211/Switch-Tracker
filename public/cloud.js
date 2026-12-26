@@ -44,6 +44,8 @@ function equivalent(a,b){
  return canonical(a)===canonical(b)
 }
 function validPlan(p){
+ if(p?.jobs!==undefined&&(!Array.isArray(p.jobs)||!p.jobs.every(validJob)||
+  new Set(p.jobs.map(j=>j.id)).size!==p.jobs.length))return false
  if(p?.contestLog!=null&&(typeof p.contestLog!=='object'||Array.isArray(p.contestLog)||
   !Object.entries(p.contestLog).every(([id,day])=>byContestId(id)&&typeof day==='string'&&/^\d{4}-\d\d-\d\d$/.test(day))))return false
  if(!p||!Number.isInteger(p.goal)||p.goal<1||p.goal>999||!Array.isArray(p.topics)||
